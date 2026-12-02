@@ -5,7 +5,7 @@
   "description": "FlexBar plugin that shows Minecraft player status, world info and inventory, and sends commands, keys and hotbar selections to the game",
   "scripts": {
     "build": "rollup -c",
-    "test": "node --test \"test/**/*.test.js\"",
+    "test": "node --test",
     "preview": "node scripts/render-preview.js",
     "flexcli": "npx -y node@20 node_modules/@eniac/flexcli/src/index.js",
     "dev": "npm-run-all plugin:unlink plugin:link -p plugin:watch plugin:debug",

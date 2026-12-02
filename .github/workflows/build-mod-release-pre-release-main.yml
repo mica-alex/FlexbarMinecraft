@@ -5,10 +5,10 @@
 # plugin.
 #
 # Fork deltas (structural differences from the template):
-#   - Split into jobs: `tag` computes and pushes the tag once; `build_mod` builds each
+#   - Split into jobs: `tag` computes the tag once; `build_mod` builds each
 #     versions/<mc>/ in a matrix on the JDK its Gradle needs; `build_plugin` tests and packs the
-#     FlexDesigner plugin; `publish` attaches every file to one draft release, verifies them all,
-#     then publishes. Builds never publish anything themselves.
+#     FlexDesigner plugin; `publish` pushes the tag, attaches every file to one draft release,
+#     verifies them all, then publishes. Builds never publish anything themselves.
 #   - The version is pinned per build stack, never inferred from git:
 #       1.7.10-forge (GTNH convention)  VERSION environment variable (its documented override)
 #       1.12.2-forge (GregTechCEu RFG)  modVersion in buildscript.properties, other local tags removed
@@ -80,8 +80,8 @@ jobs:
           pre="$(date -u +'%Y.%m.%d-pre.%H%M.%Z%z')+$short"
 
           if [ "$RELEASE_INPUT" = "true" ]; then chosen="$rel"; release=true; else chosen="$pre"; release=false; fi
-          git tag "$chosen" "$SHA"
-          git push origin "$chosen"
+          # Only chosen here. `publish` pushes it, once every build has passed, so a failed build
+          # leaves no orphan tag behind.
           echo "tag=$chosen" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "==> $chosen (release=$release)"
@@ -268,6 +268,11 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      - name: Push the tag
+        run: |
+          git tag "$CHOSEN_TAG" "${{ github.sha }}"
+          git push origin "$CHOSEN_TAG"
 
       - name: Collect the built files
         uses: actions/download-artifact@v4
