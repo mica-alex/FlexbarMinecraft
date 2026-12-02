@@ -1,0 +1,54 @@
+# Gradle (every versions/<mc>/ is its own Gradle build, so match at any depth)
+.gradle/
+build/
+out/
+.kotlin/
+
+# Compiled artifacts
+*.class
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+
+# Minecraft modding (Forge/NeoForge dev environments)
+run/
+runs/
+logs/
+crash-reports/
+
+# Node (flexbar-plugin/)
+node_modules/
+preview/
+*.flexplugin
+flexbar-plugin/com.micatechnologies.flexbarminecraft.plugin/backend/
+flexbar-plugin/com.micatechnologies.flexbarminecraft.plugin/logs/
+npm-debug.log*
+
+# OS cruft
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Logs and temp
+*.log
+*.tmp
+*~
+
+# Secrets
+*.env
+.env.*
+*credentials*
+
+# Local-only Claude Code state
+.claude/settings.local.json
+
+# Output of .github/scripts/server-smoke-test.sh when run locally (Minecraft mod repos).
+server-smoke.log
