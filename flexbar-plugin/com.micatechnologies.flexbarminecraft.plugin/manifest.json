@@ -1,0 +1,433 @@
+{
+    "name": "Flexbar Minecraft",
+    "uuid": "com.micatechnologies.flexbarminecraft",
+    "version": "0.1.0",
+    "author": "Mica Technologies",
+    "entry": "backend/plugin.cjs",
+    "description": "Minecraft on the Flexbar: health, hunger, armor, XP and air meters, coordinates, biome, time and weather, inventory slots, and keys that run commands, press game keys or pick hotbar slots. Needs the Flexbar Minecraft mod in the game.",
+    "repo": "",
+    "sdk": {
+        "version": "1.0.0"
+    },
+    "software": {
+        "minimumVersion": "1.0.0"
+    },
+    "os": [
+        {
+            "platform": "mac",
+            "minimumVersion": "10.15"
+        },
+        {
+            "platform": "windows",
+            "minimumVersion": "10"
+        }
+    ],
+    "device": [
+        {
+            "name": "flexbar",
+            "version": "1.0.0"
+        }
+    ],
+    "configPage": "global_config",
+    "keyLibrary": {
+        "title": "$PluginName",
+        "style": {
+            "icon": "mdi mdi-minecraft"
+        },
+        "children": [
+            {
+                "title": "$Keys.status.Title",
+                "tip": "$Keys.status.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.status",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-lan-connect",
+                    "width": 200
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.health.Title",
+                "tip": "$Keys.health.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.health",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-heart",
+                    "width": 180
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.hunger.Title",
+                "tip": "$Keys.hunger.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.hunger",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-food-drumstick",
+                    "width": 180
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.armor.Title",
+                "tip": "$Keys.armor.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.armor",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-shield-half-full",
+                    "width": 180
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.xp.Title",
+                "tip": "$Keys.xp.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.xp",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-star-four-points",
+                    "width": 180
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.air.Title",
+                "tip": "$Keys.air.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.air",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-chart-bubble",
+                    "width": 180
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.coords.Title",
+                "tip": "$Keys.coords.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.coords",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-crosshairs-gps",
+                    "width": 240
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.facing.Title",
+                "tip": "$Keys.facing.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.facing",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-compass",
+                    "width": 180
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.biome.Title",
+                "tip": "$Keys.biome.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.biome",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-pine-tree",
+                    "width": 200
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.dimension.Title",
+                "tip": "$Keys.dimension.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.dimension",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-earth",
+                    "width": 200
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.time.Title",
+                "tip": "$Keys.time.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.time",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-weather-sunset",
+                    "width": 180
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.weather.Title",
+                "tip": "$Keys.weather.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.weather",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-weather-pouring",
+                    "width": 160
+                },
+                "data": {}
+            },
+            {
+                "title": "$Keys.action.Title",
+                "tip": "$Keys.action.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.action",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-gesture-tap-button",
+                    "width": 140
+                },
+                "data": {
+                    "actionType": "command",
+                    "command": "",
+                    "key": "togglePerspective",
+                    "slot": 0,
+                    "delta": 1,
+                    "label": ""
+                }
+            },
+            {
+                "title": "$Keys.slot.Title",
+                "tip": "$Keys.slot.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.slot",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-treasure-chest",
+                    "width": 140
+                },
+                "data": {
+                    "slot": 0
+                }
+            },
+            {
+                "title": "$Keys.hotbar.Title",
+                "tip": "$Keys.hotbar.Tip",
+                "cid": "com.micatechnologies.flexbarminecraft.hotbar",
+                "config": {
+                    "keyType": "default",
+                    "clickable": true,
+                    "platform": [
+                        "windows",
+                        "mac"
+                    ]
+                },
+                "style": {
+                    "icon": "mdi mdi-view-week",
+                    "width": 800
+                },
+                "data": {}
+            }
+        ]
+    },
+    "local": {
+        "en": {
+            "PluginName": "Flexbar Minecraft",
+            "Keys": {
+                "status": {
+                    "Title": "Connection",
+                    "Tip": "Whether the game is connected and in a world. Press to reconnect now."
+                },
+                "health": {
+                    "Title": "Health",
+                    "Tip": "Health bar."
+                },
+                "hunger": {
+                    "Title": "Hunger",
+                    "Tip": "Food level and saturation."
+                },
+                "armor": {
+                    "Title": "Armor",
+                    "Tip": "Armor points."
+                },
+                "xp": {
+                    "Title": "Experience",
+                    "Tip": "XP level and progress to the next one."
+                },
+                "air": {
+                    "Title": "Air",
+                    "Tip": "Air left under water."
+                },
+                "coords": {
+                    "Title": "Coordinates",
+                    "Tip": "Block coordinates and dimension."
+                },
+                "facing": {
+                    "Title": "Facing",
+                    "Tip": "Compass direction and yaw."
+                },
+                "biome": {
+                    "Title": "Biome",
+                    "Tip": "Biome at your feet."
+                },
+                "dimension": {
+                    "Title": "Dimension",
+                    "Tip": "Current dimension."
+                },
+                "time": {
+                    "Title": "Time of Day",
+                    "Tip": "In-game clock and day count."
+                },
+                "weather": {
+                    "Title": "Weather",
+                    "Tip": "Clear, rain or thunder."
+                },
+                "action": {
+                    "Title": "Game Action",
+                    "Tip": "Runs a chat command, presses a game key, or selects a hotbar slot."
+                },
+                "slot": {
+                    "Title": "Inventory Slot",
+                    "Tip": "Shows one inventory slot. Press to select it (hotbar) or swap it into the selected hotbar slot."
+                },
+                "hotbar": {
+                    "Title": "Hotbar",
+                    "Tip": "All nine hotbar slots. Press to select the next slot."
+                }
+            },
+            "Config": {
+                "Title": "Flexbar Minecraft",
+                "Port": "Game port (default 47110)",
+                "PortHint": "Must match port= in the game's config/flexbarminecraft.properties.",
+                "Saved": "Settings saved"
+            },
+            "Action": {
+                "UI": {
+                    "Type": "Action",
+                    "Command": "Command or chat message",
+                    "CommandHint": "For example /time set day. Text without a slash is sent as chat.",
+                    "Key": "Key",
+                    "CustomKey": "Keybinding id",
+                    "CustomKeyHint": "A keybinding description such as key.jump or key.sneak",
+                    "Slot": "Hotbar slot (1-9)",
+                    "Delta": "Direction",
+                    "Label": "Label (blank = automatic)"
+                },
+                "Types": {
+                    "command": "Run a chat command",
+                    "key": "Press a game key",
+                    "hotbar": "Select a hotbar slot",
+                    "scroll": "Previous / next hotbar slot"
+                },
+                "Keys": {
+                    "togglePerspective": "Toggle perspective (F5)",
+                    "screenshot": "Screenshot (F2)",
+                    "hideGui": "Hide HUD (F1)",
+                    "inventory": "Open inventory",
+                    "chat": "Open chat",
+                    "drop": "Drop held item",
+                    "swapHands": "Swap hands",
+                    "custom": "Other keybinding..."
+                },
+                "Deltas": {
+                    "next": "Next",
+                    "prev": "Previous"
+                }
+            },
+            "Slot": {
+                "UI": {
+                    "Slot": "Slot (0-8 hotbar, 9-35 inventory rows)"
+                }
+            },
+            "Info": {
+                "NoOptions": "This key has no settings."
+            }
+        }
+    }
+}
