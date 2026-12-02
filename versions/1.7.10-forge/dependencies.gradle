@@ -1,0 +1,9 @@
+/*
+ * Dependencies for the 1.7.10 build (GTNH convention plugin; see the GTNH ExampleMod1.7.10 README
+ * for the supported configurations).
+ *
+ * To depend on obfuscated jars use `devOnlyNonPublishable(rfg.deobf("dep:spec:1.2.3"))`.
+ */
+dependencies {
+    // None. The Flexbar link is JDK-only (see ../../common) so the jar carries no third-party code.
+}

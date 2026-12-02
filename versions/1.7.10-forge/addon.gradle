@@ -1,0 +1,21 @@
+// Extra build logic, applied by the GTNH convention plugin (see the GTNH ExampleMod1.7.10 README).
+
+// The version-neutral core (WebSocket server, JSON, state model) lives in ../../common and is
+// compiled straight into this jar, so nothing has to be shaded or published between builds.
+sourceSets {
+    main {
+        java {
+            srcDir '../../common/src/main/java'
+        }
+    }
+}
+
+base {
+    archivesName = 'flexbarminecraft-1.7.10'
+}
+
+// TOOLS FOR GITHUB ACTIONS: read with `gradlew -q printX | tail -n 1`.
+tasks.register('printModVersion') { doLast { println project.version } }
+tasks.register('printArchivesBaseName') { doLast { println project.base.archivesName.get() } }
+tasks.register('printModName') { doLast { println project.findProperty('modName') } }
+tasks.register('printMinecraftVersion') { doLast { println project.findProperty('minecraftVersion') } }
