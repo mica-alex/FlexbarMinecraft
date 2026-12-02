@@ -146,7 +146,10 @@ for any change a peer can't ignore.
 
 `timeOfDay` is in ticks (0 = 06:00, 6000 = noon). `inventory.slots` holds slots 0-35: 0-8 are the
 hotbar, 9-35 the three rows above it. On 1.7.10, `biome` and `dimension` are display names
-(`Plains`, `Overworld`), not registry ids, and `offhand` is always null.
+(`Plains`, `Overworld`), not registry ids, and `offhand` is always null. On 1.12.2, `dimension`
+is the dimension type's name without a namespace (`overworld`, `the_nether`), since 1.12 has no
+namespaced dimension ids; `biome` is namespaced there as everywhere else. The plugin shows both
+the same way.
 
 **Plugin → mod**
 
