@@ -1,0 +1,18 @@
+// ForgeGradle 6 runs Gradle itself on JDK 17 while the mod compiles against a Java 8 toolchain,
+// the same arrangement as the LDEncore 1.16 and LDMovingElevators builds.
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven {
+            name = 'MinecraftForge'
+            url = 'https://maven.minecraftforge.net/'
+        }
+    }
+}
+
+plugins {
+    // Lets Gradle download a JDK 8 toolchain when none is installed locally.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.7.0'
+}
+
+rootProject.name = 'flexbarminecraft-1.16.5'
