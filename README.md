@@ -277,3 +277,7 @@ The plugin reconnects with backoff from 1 s up to 15 s, so it can be running bef
   (`NO-GIT-TAG-SET` or a describe string), and 1.16.5, 1.20.1 and 1.21.1 report the placeholder
   `mod_version=0.1.0` from their `gradle.properties`. Only CI stamps real versions (see
   [Releases](#releases)).
+
+## License
+
+[MIT](LICENSE)
