@@ -30,6 +30,11 @@ have it.
 If you changed the mod's `port` (see [Configuration](#configuration)), set the same port on the
 plugin's settings page.
 
+**Updates.** The plugin's manifest points at this repository, so FlexDesigner's plugin page shows
+when a newer full release is out and can install the new `.flexplugin` itself. The mod jar is
+updated by hand. Pre-releases are not offered by FlexDesigner; download those from the
+[releases page](../../releases).
+
 ## Releases
 
 GitHub Actions builds and publishes everything; nothing is released by hand.
@@ -47,8 +52,9 @@ release is created as a draft and published only once every file is uploaded and
 release never shows up with a file missing.
 
 The tag is the version everywhere: the workflow writes it into each build (and into the plugin's
-`manifest.json`) before building, then refuses to publish if a jar reports any other version.
-Nothing in the repo holds a version number to bump.
+`manifest.json`, where FlexDesigner's update check compares it with the latest release's tag)
+before building, then refuses to publish if a jar reports any other version. Nothing in the repo
+holds a version number to bump.
 
 Pull requests run `test-mod-build-pr.yml`: all five versions compiled, the plugin's tests and
 bundle, and a 1.12.2 dedicated server booted with the mod installed to prove it loads (and stays

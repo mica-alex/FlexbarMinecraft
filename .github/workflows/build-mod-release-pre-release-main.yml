@@ -242,6 +242,12 @@ jobs:
           out="flexbarminecraft-flexdesigner-plugin-$CHOSEN_TAG.flexplugin"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           mv com.micatechnologies.flexbarminecraft.flexplugin "$GITHUB_WORKSPACE/dist/$out"
+          # FlexDesigner's update check compares the packed version with the release tag.
+          packed=$(unzip -p "$GITHUB_WORKSPACE/dist/$out" manifest.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')
+          if [ "$packed" != "$CHOSEN_TAG" ]; then
+            echo "::error::packed manifest says '$packed', not '$CHOSEN_TAG'"
+            exit 1
+          fi
           echo "==> $out"
 
       - name: Stash the plugin for publishing

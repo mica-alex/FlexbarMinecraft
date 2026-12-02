@@ -5,7 +5,7 @@
     "author": "Mica Technologies",
     "entry": "backend/plugin.cjs",
     "description": "Minecraft on the Flexbar: health, hunger, armor, XP and air meters, coordinates, biome, time and weather, inventory slots, and keys that run commands, press game keys or pick hotbar slots. Needs the Flexbar Minecraft mod in the game.",
-    "repo": "",
+    "repo": "https://github.com/mica-alex/FlexbarMinecraft",
     "sdk": {
         "version": "1.0.0"
     },
