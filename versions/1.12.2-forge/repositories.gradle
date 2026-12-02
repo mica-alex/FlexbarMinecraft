@@ -1,0 +1,5 @@
+// Add any additional repositories for your dependencies here.
+// The buildscript's defaults are all this mod needs: it has no third-party dependencies.
+
+repositories {
+}

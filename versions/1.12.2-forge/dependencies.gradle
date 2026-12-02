@@ -1,0 +1,14 @@
+//file:noinspection DependencyNotationArgument
+/*
+ * Add your dependencies here. Supported configurations:
+ *  - api("group:name:version:classifier"): if you use the types from this dependency in the public API of this mod
+ *  - implementation("g:n:v:c"): internal implementation details, not visible via the public API
+ *  - compileOnly("g:n:v:c"): not needed at runtime at all, e.g. for optional mods
+ *  - runtimeOnlyNonPublishable("g:n:v:c"): included in runClient/runServer, not published as a dependency
+ *  - devOnlyNonPublishable("g:n:v:c"): compileOnly + runtimeOnlyNonPublishable
+ *
+ * To depend on obfuscated jars use `devOnlyNonPublishable(rfg.deobf("dep:spec:1.2.3"))`.
+ */
+dependencies {
+    // None. The Flexbar link is JDK-only (see ../../common) so the jar carries no third-party code.
+}

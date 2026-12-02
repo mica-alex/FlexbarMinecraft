@@ -1,0 +1,18 @@
+[
+  {
+    "modid": "${modid}",
+    "name": "${modname}",
+    "description": "Companion mod for the ENIAC Flexbar: shows player status, world info and inventory on Flexbar keys and runs commands, keybinds and hotbar selection from them. Client only; talks to the Flexbar Minecraft FlexDesigner plugin over a localhost WebSocket.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "credits": "Mica Technologies",
+    "logoFile": "",
+    "url": "",
+    "updateUrl": "",
+    "authorList": ["Mica Technologies"],
+    "dependencies": [],
+    "dependants": [],
+    "requiredMods": [],
+    "useDependencyInformation": "true"
+  }
+]

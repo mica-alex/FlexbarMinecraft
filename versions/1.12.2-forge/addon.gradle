@@ -1,0 +1,37 @@
+// Add any additional Gradle commands or configuration here.
+// build.gradle is the upstream GregTechCEu buildscript verbatim; keep changes in this file.
+
+// The version-neutral core (WebSocket server, JSON, state model) lives in ../../common and is
+// compiled straight into this jar, so nothing has to be shaded or published between builds.
+sourceSets {
+    main {
+        java {
+            srcDir '../../common/src/main/java'
+        }
+    }
+}
+
+// TOOLS FOR GITHUB ACTIONS
+task printModVersion {
+    doLast {
+        println project.version
+    }
+}
+
+task printArchivesBaseName {
+    doLast {
+        println project.findProperty('archivesBaseName')
+    }
+}
+
+task printModName {
+    doLast {
+        println project.findProperty('modName')
+    }
+}
+
+task printMinecraftVersion {
+    doLast {
+        println project.findProperty('minecraftVersion')
+    }
+}
