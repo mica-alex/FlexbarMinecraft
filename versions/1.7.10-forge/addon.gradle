@@ -15,7 +15,9 @@ base {
 }
 
 // TOOLS FOR GITHUB ACTIONS: read with `gradlew -q printX | tail -n 1`.
-tasks.register('printModVersion') { doLast { println project.version } }
-tasks.register('printArchivesBaseName') { doLast { println project.base.archivesName.get() } }
-tasks.register('printModName') { doLast { println project.findProperty('modName') } }
-tasks.register('printMinecraftVersion') { doLast { println project.findProperty('minecraftVersion') } }
+// This build runs with the configuration cache, which forbids touching `project` while a task
+// executes, so each value is read when the task is configured and only printed when it runs.
+tasks.register('printModVersion') { def v = project.version.toString(); doLast { println v } }
+tasks.register('printArchivesBaseName') { def v = project.base.archivesName.get(); doLast { println v } }
+tasks.register('printModName') { def v = String.valueOf(project.findProperty('modName')); doLast { println v } }
+tasks.register('printMinecraftVersion') { def v = String.valueOf(project.findProperty('minecraftVersion')); doLast { println v } }

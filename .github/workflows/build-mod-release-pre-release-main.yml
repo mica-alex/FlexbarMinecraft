@@ -1,32 +1,29 @@
-# TODO(flexbar-multi-version): NOT YET ADAPTED. Copied verbatim from dev-configurations
-# (minecraft-mod-workflows/template/) except for the trigger below. The template builds ONE RFG
-# jar from the repo root and pins modVersion in buildscript.properties; this repo has five Gradle
-# builds under versions/ (two RFG, two ForgeGradle 6, one ModDevGradle) plus a Node plugin. Before
-# turning it on:
-#   - build each versions/<mc>/ (a matrix, at most two at once locally) and the plugin,
-#   - pin the version per stack: modVersion in buildscript.properties (1.12.2), the GTNH
-#     equivalent (1.7.10), mod_version in gradle.properties (1.16.5, 1.20.1, 1.21.1),
-#   - collect every jar plus the .flexplugin into RELEASE_FILES (see the multi-jar CSM variant),
-#   - add a Fork deltas comment listing all of this.
-# Until then the push trigger is off so a push to main cannot publish a broken pre-release.
+# Mica Technologies standard mod release workflow, adapted from dev-configurations
+# (minecraft-mod-workflows/template/) for a multi-version repo. Every push to main publishes a
+# pre-release; a manual dispatch with release=true publishes a full release. Both are
+# date-versioned, and one release carries every Minecraft version's jar plus the FlexDesigner
+# plugin.
 #
-# Mica Technologies standard mod release workflow — canonical copy from dev-configurations
-# (minecraft-mod-workflows/template/). Every push to main publishes a pre-release; a manual
-# dispatch with release=true publishes a full release. Both are date-versioned.
-#
-# Lines marked `# ADAPT:` are the only ones a repo is expected to change. Everything else is
-# kept verbatim across the fleet so a repo stays diffable against this file. If a repo needs a
-# structural difference, list it in a "Fork deltas" comment block at the top of its copy (see
-# the README's Variants section) rather than letting it drift silently.
+# Fork deltas (structural differences from the template):
+#   - Split into jobs: `tag` computes and pushes the tag once; `build_mod` builds each
+#     versions/<mc>/ in a matrix on the JDK its Gradle needs; `build_plugin` tests and packs the
+#     FlexDesigner plugin; `publish` attaches every file to one draft release, verifies them all,
+#     then publishes. Builds never publish anything themselves.
+#   - The version is pinned per build stack, never inferred from git:
+#       1.7.10-forge (GTNH convention)  VERSION environment variable (its documented override)
+#       1.12.2-forge (GregTechCEu RFG)  modVersion in buildscript.properties, other local tags removed
+#       1.16.5, 1.20.1, 1.21.1          mod_version in gradle.properties
+#       plugin                          "version" in the plugin's manifest.json
+#     Each build still reads the version back and fails unless it is exactly the tag.
+#   - Hashes for every file go into the release body as a table.
 #
 # The name below is load-bearing: cleanup-mod-pre-releases.yml triggers on it by name.
 name: Build Mod Release/Pre-Release (Main Branch)
 
 on:
-  # TODO(flexbar-multi-version): restore once adapted:
-  # push:
-  #   branches:
-  #     - main
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       release:
@@ -39,272 +36,311 @@ on:
 permissions:
   contents: write
 
+# Two runs tagging the same commit at once would race; let one finish first.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  assemble_release:
-    # TODO(flexbar-multi-version): remove once adapted; the steps below assume one RFG jar at the root.
-    if: ${{ false }}
-    name: Build Mod and Publish Release/Pre-Release
+  tag:
+    name: Choose and Push the Tag
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.choose.outputs.tag }}
+      release: ${{ steps.choose.outputs.release }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      # RFG runs the Gradle process on Java 21+ (compiler + mod code stay Java 8 via
-      # Jabel); older Gradle-JVM Java versions are deprecated and slated for removal.
-      # ADAPT: only for a non-RFG build (see the README's Variants section).
-      - name: Set Up JDK 21
+      - name: Compute and push the tag
+        id: choose
+        env:
+          RELEASE_INPUT: ${{ github.event.inputs.release }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          short=$(git rev-parse --short "$SHA")
+
+          # Full release: YYYY.MM.DD, then YYYY.MM.DD+1, +2, ... for later releases the same day
+          # (SemVer build metadata rather than a non-SemVer 4th segment).
+          base=$(date -u +'%Y.%m.%d')
+          git fetch --tags --quiet origin || true
+          rel="$base"
+          maxN=-1
+          if git rev-parse -q --verify "refs/tags/$base" >/dev/null 2>&1; then maxN=0; fi
+          for t in $(git tag -l "${base}+*"); do
+            n="${t#${base}+}"
+            if [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt "$maxN" ]; then maxN="$n"; fi
+          done
+          if [ "$maxN" -ge 0 ]; then rel="${base}+$((maxN + 1))"; fi
+
+          # Pre-release: YYYY.MM.DD-pre.hhmm.UTC+0000+<short sha>
+          pre="$(date -u +'%Y.%m.%d-pre.%H%M.%Z%z')+$short"
+
+          if [ "$RELEASE_INPUT" = "true" ]; then chosen="$rel"; release=true; else chosen="$pre"; release=false; fi
+          git tag "$chosen" "$SHA"
+          git push origin "$chosen"
+          echo "tag=$chosen" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "==> $chosen (release=$release)"
+
+  build_mod:
+    name: Build (${{ matrix.version }})
+    needs: tag
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - version: 1.7.10-forge
+            gradle_jdk: '25'
+          - version: 1.12.2-forge
+            gradle_jdk: '17'
+          - version: 1.16.5-forge
+            gradle_jdk: '17'
+          - version: 1.20.1-forge
+            gradle_jdk: '17'
+          - version: 1.21.1-neoforge
+            gradle_jdk: '21'
+    defaults:
+      run:
+        working-directory: versions/${{ matrix.version }}
+    env:
+      CHOSEN_TAG: ${{ needs.tag.outputs.tag }}
+      VERSION_DIR: ${{ matrix.version }}
+      GRADLE_TOOLCHAINS: -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # Every JDK a toolchain may ask for is installed, so each JAVA_HOME_<v>_X64 above exists. The
+      # last one listed becomes JAVA_HOME, the JDK Gradle itself runs on.
+      - name: Set Up JDKs
         uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
-          java-version: '21'
+          java-version: |
+            8
+            17
+            21
+            25
+            ${{ matrix.gradle_jdk }}
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Create Version Numbers
-        run: |
-          calculatedSha=$(git rev-parse --short ${{ github.sha }})
-          echo "COMMIT_SHORT_SHA=$calculatedSha" >> $GITHUB_ENV
-
-          # Calculate 'final' version number (YYYY.MM.DD).
-          # If a release tag already exists for today, append SemVer 2.0
-          # build metadata (+N) so subsequent same-day releases stay unique
-          # without inventing a non-SemVer 4th segment.
-          baseVersion=$(date -u +'%Y.%m.%d')
-          git fetch --tags --quiet origin || true
-          relVersion="$baseVersion"
-          maxN=-1
-          if git rev-parse -q --verify "refs/tags/$baseVersion" >/dev/null 2>&1; then
-            maxN=0
-          fi
-          for existingTag in $(git tag -l "${baseVersion}+*"); do
-            suffix="${existingTag#${baseVersion}+}"
-            if [[ "$suffix" =~ ^[0-9]+$ ]] && [ "$suffix" -gt "$maxN" ]; then
-              maxN="$suffix"
-            fi
-          done
-          if [ "$maxN" -ge 0 ]; then
-            relVersion="${baseVersion}+$((maxN + 1))"
-          fi
-          echo "REL_TAG=$relVersion" >> $GITHUB_ENV
-
-          # Calculate 'pre-release' version number (YYYY.MM.DD-pre.hhmm.shorttz+COMMITSHORTSHA)
-          preReleaseVersion=$(date -u +'%Y.%m.%d-pre.%H%M.%Z%z')"+$calculatedSha"
-          echo "PRE_TAG=$preReleaseVersion" >> $GITHUB_ENV
-
-      - name: Create Release Tag
-        if: ${{ github.event.inputs.release == 'true' && github.event.inputs.release }}
-        run: |
-          git tag "${{ env.REL_TAG }}" "${{ github.sha }}"
-          git push origin "${{ env.REL_TAG }}"
-
-      - name: Create Pre-Release Tag
-        if: ${{ github.event.inputs.release == 'false' || !github.event.inputs.release }}
-        run: |
-          git tag "${{ env.PRE_TAG }}" "${{ github.sha }}"
-          git push origin "${{ env.PRE_TAG }}"
-
-      # The mod version is STATED here rather than inferred by the build.
-      #
-      # Left alone, build.gradle's getLastTag takes the version from `git describe --abbrev=0
-      # --tags`, which answers "some tag on this commit", not "the tag being published". A
-      # dispatched release and an earlier pushed pre-release of the same commit leave BOTH tags on
-      # it, and after UTC midnight the pre-release tag sorts first: the full release then ships a
-      # jar, and a mcmod.info inside it, stamped as a pre-release. (MCMCP shipped exactly that on
-      # 2026-09-09.)
-      #
-      # buildscript.properties' modVersion is empty, and build.gradle only asks git when it is, so
-      # writing the tag into it here decides the version. `-PmodVersion` cannot do this:
-      # loadProjectProperties copies buildscript.properties over it. The edit is CI-only and never
-      # committed.
+      # The version is STATED, never inferred from git: a commit can carry both a pre-release and a
+      # release tag, and `git describe` then answers with whichever sorts first. These edits are
+      # CI-only and never committed.
       - name: Pin the mod version to the tag being published
         run: |
           set -euo pipefail
-          if [ "${{ github.event.inputs.release }}" = "true" ]; then
-            chosen="${{ env.REL_TAG }}"
-          else
-            chosen="${{ env.PRE_TAG }}"
-          fi
-          echo "CHOSEN_TAG=$chosen" >> "$GITHUB_ENV"
+          case "$VERSION_DIR" in
+            1.7.10-*)
+              # GTNH's GitVersionModule takes the VERSION environment variable over git.
+              echo "VERSION=$CHOSEN_TAG" >> "$GITHUB_ENV"
+              ;;
+            1.12.2-*)
+              # build.gradle asks git only while modVersion is empty, and copies
+              # buildscript.properties over -PmodVersion, so the file is the lever.
+              sed -i "s|^modVersion =.*|modVersion = $CHOSEN_TAG|" buildscript.properties
+              grep -n '^modVersion' buildscript.properties
+              # The generated changelog asks git the same ambiguous question, so the other local
+              # tags on this commit go too. `|| true`: grep exits 1 when there are none.
+              others="$(git tag --points-at HEAD | grep -vxF "$CHOSEN_TAG" || true)"
+              if [ -n "$others" ]; then echo "$others" | xargs git tag -d; fi
+              ;;
+            *)
+              sed -i "s|^mod_version=.*|mod_version=$CHOSEN_TAG|" gradle.properties
+              grep -n '^mod_version' gradle.properties
+              ;;
+          esac
 
-          sed -i "s|^modVersion =.*|modVersion = $chosen|" buildscript.properties
-          grep -n '^modVersion' buildscript.properties
+      - name: Assemble mod with Gradle
+        run: >-
+          ./gradlew build --no-daemon "$GRADLE_TOOLCHAINS"
+          -Dhttp.socketTimeout=60000 -Dhttp.connectionTimeout=60000
+          -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000
 
-          # getLastTag also feeds the generated changelog, which asks git the same ambiguous
-          # question, so the other tags on this commit go too. This is NOT redundant with the
-          # pin above. Local refs only: the remote tags, and so the release history, are
-          # untouched. `|| true` is load-bearing: grep exits 1 when the chosen tag is the only
-          # one on the commit, which is the ordinary pre-release case, and `set -o pipefail`
-          # would otherwise fail the release.
-          others="$(git tag --points-at "${{ github.sha }}" | grep -vxF "$chosen" || true)"
-          if [ -n "$others" ]; then
-            echo "$others" | xargs git tag -d
-          fi
-          echo "Local tags now on this commit:"
-          git tag --points-at "${{ github.sha }}"
-
-      - name: Assemble Mod with Gradle
-        run: ./gradlew build -Dhttp.socketTimeout=60000 -Dhttp.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000
-
-      # `| tail -n 1`: these values are pasted into a filename by the steps below, so any stray
-      # stdout line corrupts the release. Gradle prints banners during project evaluation even
-      # under -q — the buildscript update check broke a CSM release exactly that way on
-      # 2026-07-27. gradle.properties disables that check at the source
-      # (systemProp.DISABLE_BUILDSCRIPT_UPDATE_CHECK = true); this is the belt-and-braces half.
-      - name: Save Mod Name to GITHUB_ENV
-        run: |
-          modName=$(${{github.workspace}}/gradlew -q printModName | tail -n 1 | xargs)
-          echo "MOD_NAME=$modName" >> $GITHUB_ENV
-
-      - name: Save Mod Version to GITHUB_ENV
-        run: |
-          modVersion=$(${{github.workspace}}/gradlew -q printModVersion | tail -n 1 | xargs)
-          echo "MOD_VERSION=$modVersion" >> $GITHUB_ENV
-
-      # Shape validation cannot catch a version that is well formed but simply not the one being
-      # published, so this compares against the intended value. It runs before anything is
-      # uploaded, because the version is baked into the jar and mcmod.info as well as the file
-      # name — a wrong one cannot be fixed by renaming the asset afterwards.
-      - name: Fail if the built version is not the tag being published
-        run: |
-          built="${{ env.MOD_VERSION }}"
-          chosen="${{ env.CHOSEN_TAG }}"
-          if [ "$built" != "$chosen" ]; then
-            echo "::error::Built version '$built' does not match the published tag '$chosen'. The jar, and the mcmod.info inside it, would be stamped '$built'. Refusing to publish."
-            exit 1
-          fi
-          echo "Built version matches the published tag: $built"
-
-      - name: Save Mod Archive Base Name to GITHUB_ENV
-        run: |
-          modArchiveBaseName=$(${{github.workspace}}/gradlew -q printArchivesBaseName | tail -n 1 | xargs)
-          echo "MOD_ARCHIVE_BASE_NAME=$modArchiveBaseName" >> $GITHUB_ENV
-
-      - name: Save Minecraft Version to GITHUB_ENV
-        run: |
-          minecraftVersion=$(${{github.workspace}}/gradlew -q printMinecraftVersion | tail -n 1 | xargs)
-          echo "MINECRAFT_VERSION=$minecraftVersion" >> $GITHUB_ENV
-
-      # RELEASE_FILES is the list, one file per line, that the upload step uploads and verifies.
-      # A repo that ships more than one jar replaces this step with the list-driven one described
-      # in the README's multi-jar variant; the upload step already handles any number of files.
-      - name: Copy Assembled Mod Jar to GitHub Actions Workspace
+      # `| tail -n 1 | xargs`: Gradle can print banners even under -q, and these values become file
+      # names. The version is compared with the tag before anything is uploaded, because it is
+      # baked into the jar's metadata as well as its name.
+      - name: Check the built version and collect the jar
         run: |
           set -euo pipefail
-          jar="${{ env.MOD_ARCHIVE_BASE_NAME }}-${{ env.MOD_VERSION }}.jar"
-          if [ ! -f "build/libs/$jar" ]; then
-            echo "::error::build/libs/$jar was not built"
+          built=$(./gradlew -q --no-daemon "$GRADLE_TOOLCHAINS" printModVersion | tail -n 1 | xargs)
+          base=$(./gradlew -q --no-daemon "$GRADLE_TOOLCHAINS" printArchivesBaseName | tail -n 1 | xargs)
+          if [ "$built" != "$CHOSEN_TAG" ]; then
+            echo "::error::$VERSION_DIR built version '$built', not the tag '$CHOSEN_TAG'. Refusing to publish."
+            exit 1
+          fi
+          jar="build/libs/$base-$built.jar"
+          if [ ! -f "$jar" ]; then
+            echo "::error::$jar was not built"
             ls -la build/libs/ || true
             exit 1
           fi
-          cp "build/libs/$jar" ./
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$jar" "$GITHUB_WORKSPACE/dist/"
+          echo "==> $(basename "$jar")"
+
+      - name: Stash the jar for publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.version }}
+          path: dist/*.jar
+          if-no-files-found: error
+          retention-days: 3
+
+  build_plugin:
+    name: Build (FlexDesigner plugin)
+    needs: tag
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flexbar-plugin
+    env:
+      CHOSEN_TAG: ${{ needs.tag.outputs.tag }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      # Node 20: @eniac/flexcli uses JSON import assertions, which Node 22+ rejects.
+      - name: Set Up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: flexbar-plugin/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Stamp the plugin version
+        run: |
+          node -e '
+            const fs = require("fs")
+            const f = "com.micatechnologies.flexbarminecraft.plugin/manifest.json"
+            const m = JSON.parse(fs.readFileSync(f, "utf8"))
+            m.version = process.env.CHOSEN_TAG
+            fs.writeFileSync(f, JSON.stringify(m, null, 4) + "\n")
+            console.log("manifest version:", JSON.parse(fs.readFileSync(f, "utf8")).version)
+          '
+
+      - run: npm run build
+
+      - name: Validate and pack
+        run: |
+          set -euo pipefail
+          cli=node_modules/@eniac/flexcli/src/index.js
+          node "$cli" plugin validate --path com.micatechnologies.flexbarminecraft.plugin
+          node "$cli" plugin pack --path com.micatechnologies.flexbarminecraft.plugin
+          out="flexbarminecraft-flexdesigner-plugin-$CHOSEN_TAG.flexplugin"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          mv com.micatechnologies.flexbarminecraft.flexplugin "$GITHUB_WORKSPACE/dist/$out"
+          echo "==> $out"
+
+      - name: Stash the plugin for publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-plugin
+          path: dist/*.flexplugin
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish Release/Pre-Release
+    needs: [tag, build_mod, build_plugin]
+    runs-on: ubuntu-latest
+    env:
+      CHOSEN_TAG: ${{ needs.tag.outputs.tag }}
+      IS_RELEASE: ${{ needs.tag.outputs.release }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Collect the built files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      # RELEASE_FILES lists every file, one per line, for the upload step. Exactly five jars and one
+      # plugin are expected; anything else means a build went wrong.
+      - name: List the files and write the release body
+        run: |
+          set -euo pipefail
+          ls -la dist
+          jars=$(ls dist/*.jar | wc -l)
+          plugins=$(ls dist/*.flexplugin | wc -l)
+          if [ "$jars" -ne 5 ] || [ "$plugins" -ne 1 ]; then
+            echo "::error::expected 5 jars and 1 plugin, found $jars and $plugins"
+            exit 1
+          fi
           {
             echo "RELEASE_FILES<<MOD_RELEASE_EOF"
-            echo "$jar"
+            ls dist/*
             echo "MOD_RELEASE_EOF"
           } >> "$GITHUB_ENV"
 
-      - name: Calculate Hashes for the Jar
-        id: calculate-hashes
-        run: |
-          sha1=$(sha1sum ./${{ env.MOD_ARCHIVE_BASE_NAME }}-${{ env.MOD_VERSION }}.jar | awk '{print $1}')
-          md5=$(md5sum ./${{ env.MOD_ARCHIVE_BASE_NAME }}-${{ env.MOD_VERSION }}.jar | awk '{print $1}')
-          sha256=$(sha256sum ./${{ env.MOD_ARCHIVE_BASE_NAME }}-${{ env.MOD_VERSION }}.jar | awk '{print $1}')
-          crc32=$(cksum ./${{ env.MOD_ARCHIVE_BASE_NAME }}-${{ env.MOD_VERSION }}.jar | awk '{print $1}')
-          echo "SHA1_HASH=$sha1" >> $GITHUB_ENV
-          echo "MD5_HASH=$md5" >> $GITHUB_ENV
-          echo "SHA256_HASH=$sha256" >> $GITHUB_ENV
-          echo "CRC32_HASH=$crc32" >> $GITHUB_ENV
+          if [ "$IS_RELEASE" = "true" ]; then kind="Release"; else kind="Pre-Release"; fi
+          {
+            echo "$kind of Flexbar Minecraft"
+            echo "Version: $CHOSEN_TAG"
+            echo
+            echo "Install the jar for your Minecraft version **on the client only**, and the"
+            echo "\`.flexplugin\` in FlexDesigner. See the"
+            echo "[README](https://github.com/${GITHUB_REPOSITORY}#readme) for setup."
+            echo
+            echo "| File | SHA-256 | SHA-1 | MD5 |"
+            echo "| --- | --- | --- | --- |"
+            for f in dist/*; do
+              echo "| \`$(basename "$f")\` | \`$(sha256sum "$f" | awk '{print $1}')\` | \`$(sha1sum "$f" | awk '{print $1}')\` | \`$(md5sum "$f" | awk '{print $1}')\` |"
+            done
+            if [ "$IS_RELEASE" != "true" ]; then
+              echo
+              echo "NOTICE: This is a pre-release and is not guaranteed to be stable or permanently"
+              echo "available. Pre-releases may be removed 90 days after they are published."
+            fi
+          } > release-body.md
+          cat release-body.md
+          echo "KIND=$kind" >> "$GITHUB_ENV"
 
-      # Publishing is three steps: create the release as an EMPTY DRAFT here, upload and verify
-      # every file, then publish. The action only creates the entry; it is given no `files:`, for
-      # the reason on the upload step.
-      - name: Create Release Entry
-        if: ${{ github.event.inputs.release == 'true' && github.event.inputs.release }}
+      # Created as an EMPTY DRAFT: the action's own uploader runs in parallel and loses files
+      # (City Super Mod, 2026-09-17), so files go up through upload-release-assets.sh below.
+      - name: Create the draft release entry
         uses: softprops/action-gh-release@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: ${{ env.REL_TAG }}
-          name: Release ${{ env.MOD_VERSION }} (${{ env.MINECRAFT_VERSION }})
-          # ADAPT: the body text, if the mod needs more (fork notices, upstream lineage, ...).
-          body: |
-            Release of ${{ env.MOD_NAME }}
-            Mod Version: ${{ env.MOD_VERSION }}
-            Game Version: ${{ env.MINECRAFT_VERSION }}
-
-            SHA-1: `${{ env.SHA1_HASH }}`
-            SHA-256: `${{ env.SHA256_HASH }}`
-            MD5: `${{ env.MD5_HASH }}`
-            CRC-32: `${{ env.CRC32_HASH }}`
+          tag_name: ${{ env.CHOSEN_TAG }}
+          name: ${{ env.KIND }} ${{ env.CHOSEN_TAG }}
+          body_path: release-body.md
           draft: true
-          prerelease: false
+          prerelease: ${{ needs.tag.outputs.release != 'true' }}
           generate_release_notes: true
 
-      - name: Create Pre-Release Entry
-        if: ${{ github.event.inputs.release == 'false' || !github.event.inputs.release }}
-        uses: softprops/action-gh-release@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ env.PRE_TAG }}
-          name: Pre-Release ${{ env.MOD_VERSION }} (${{ env.MINECRAFT_VERSION }})
-          # ADAPT: the body text, as above.
-          body: |
-            Pre-Release of ${{ env.MOD_NAME }}
-            Mod Version: ${{ env.MOD_VERSION }}
-            Game Version: ${{ env.MINECRAFT_VERSION }}
-
-            SHA-1: `${{ env.SHA1_HASH }}`
-            SHA-256: `${{ env.SHA256_HASH }}`
-            MD5: `${{ env.MD5_HASH }}`
-            CRC-32: `${{ env.CRC32_HASH }}`
-
-            NOTICE: This is a pre-release version of the mod and is not
-            guaranteed to be stable or permanently available for download/usage.
-            Pre-release versions of ${{ env.MOD_NAME }} may be removed or unavailable after
-            90 days from their initial release.
-          # A draft with nothing attached, as above.
-          draft: true
-          prerelease: true
-          generate_release_notes: true
-
-      # Files are uploaded by upload-release-assets.sh, not by the action: one at a time with
-      # retries, so a failure fails the step, then read back from the API, failing unless every
-      # file is on the release as an uploaded asset. It runs while the release is still a draft,
-      # so a short release is never visible to anyone.
-      #
-      # The action's own uploader works in parallel and loses files: CSM's releases on 2026-09-17
-      # came out missing a different subset of jars on each of three runs, on v2 and v3 alike.
-      # A release missing a jar is worse than no release, because launcher manifests point
-      # straight at these file names.
+      # One file at a time with retries, then read back: fails unless every file is on the release.
       - name: Upload and verify the release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # $RELEASE_FILES is read from the environment rather than pasted in as an Actions
-          # expression, so a file name can never be interpreted as shell. (Never write the
-          # expression syntax itself in a comment here: Actions expands it inside run: blocks,
-          # comments included, and an empty one makes the whole workflow file invalid.)
           mapfile -t files < <(printf '%s\n' "$RELEASE_FILES" | sed '/^$/d')
           bash .github/scripts/upload-release-assets.sh "$CHOSEN_TAG" "${files[@]}"
 
-      # Every file is confirmed present, so publish, and check the release really left draft
-      # state: a release nobody can download is not a release.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          tag="${{ env.CHOSEN_TAG }}"
-          gh release edit "$tag" --repo "${{ github.repository }}" --draft=false
-
-          isDraft=$(gh release view "$tag" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft')
+          gh release edit "$CHOSEN_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          isDraft=$(gh release view "$CHOSEN_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')
           if [ "$isDraft" != "false" ]; then
-            echo "::error::$tag is still a draft"
+            echo "::error::$CHOSEN_TAG is still a draft"
             exit 1
           fi
-          echo "==> published $tag"
+          echo "==> published $CHOSEN_TAG"

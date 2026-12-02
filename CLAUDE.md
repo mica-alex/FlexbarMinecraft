@@ -79,4 +79,8 @@ There are no Java unit tests. The plugin tests are `node --test` (`npm test`).
   follow the GTNH ExampleMod; changes go in `addon.gradle` and `gradle.properties`.
 - Never build a version while its `runClient`/`runServer` is live. If you launch a client, mute
   it first (`soundCategory_master:0.0` in that run dir's `options.txt`).
-- The release workflow is not adapted to this multi-version layout yet; its job is disabled.
+- Releases are CI-only (`build-mod-release-pre-release-main.yml`: a pre-release on every push to
+  `main`, a full release by dispatch). It pins the tag as the version per stack (1.7.10 `VERSION`
+  env, 1.12.2 `modVersion` in `buildscript.properties`, the rest `mod_version`, the plugin's
+  `manifest.json`), so never commit a real version into those files. The `printModVersion` and
+  `printArchivesBaseName` tasks it calls must stay configuration-cache safe on 1.7.10.

@@ -9,6 +9,51 @@ The mod runs on the **game client only**. It opens a WebSocket on `127.0.0.1` th
 connects to. It does nothing on a dedicated server, and the client can join servers that don't
 have it.
 
+| Minecraft | Loader | Jar |
+| --- | --- | --- |
+| 1.7.10 | Forge 10.13.4.1614 | `flexbarminecraft-1.7.10-<version>.jar` |
+| 1.12.2 | Forge 14.23.5 | `flexbarminecraft-1.12.2-<version>.jar` |
+| 1.16.5 | Forge 36.x | `flexbarminecraft-1.16.5-<version>.jar` |
+| 1.20.1 | Forge 47.x | `flexbarminecraft-1.20.1-<version>.jar` |
+| 1.21.1 | NeoForge 21.1.x | `flexbarminecraft-1.21.1-<version>.jar` |
+
+## Installing
+
+1. Download the jar for your Minecraft version and the `.flexplugin` file from the
+   [latest release](../../releases/latest). Every release carries all of them.
+2. Put the jar in your client's `mods` folder. Servers don't need it.
+3. In FlexDesigner, open **Plugins**, install the `.flexplugin` file, then drag the Minecraft keys
+   onto a Flexbar page.
+4. Start the game. The Connection key turns from *Offline* to *Menu*, then to *In world* once you
+   join a world.
+
+If you changed the mod's `port` (see [Configuration](#configuration)), set the same port on the
+plugin's settings page.
+
+## Releases
+
+GitHub Actions builds and publishes everything; nothing is released by hand.
+
+- **Every push to `main`** publishes a **pre-release** tagged
+  `YYYY.MM.DD-pre.hhmm.UTC+0000+<commit>`. `cleanup-mod-pre-releases.yml` deletes pre-releases
+  older than 90 days, but always keeps the newest three and any with five or more downloads.
+- **A full release** comes from running *Build Mod Release/Pre-Release (Main Branch)* by hand
+  (**Actions → Run workflow**) with `release` set to `true`. It is tagged `YYYY.MM.DD`, or
+  `YYYY.MM.DD+N` for a later release on the same day.
+
+One run builds all five versions in parallel, plus the plugin, and attaches the five jars and the
+`.flexplugin` to one release, with their SHA-256, SHA-1 and MD5 hashes in the release notes. The
+release is created as a draft and published only once every file is uploaded and checked, so a
+release never shows up with a file missing.
+
+The tag is the version everywhere: the workflow writes it into each build (and into the plugin's
+`manifest.json`) before building, then refuses to publish if a jar reports any other version.
+Nothing in the repo holds a version number to bump.
+
+Pull requests run `test-mod-build-pr.yml`: all five versions compiled, the plugin's tests and
+bundle, and a 1.12.2 dedicated server booted with the mod installed to prove it loads (and stays
+idle) there.
+
 ## Layout
 
 ```
@@ -210,19 +255,19 @@ The plugin reconnects with backoff from 1 s up to 15 s, so it can be running bef
 
 ## Status and follow-ups
 
-- **Untested in game.** All five versions compile. The protocol layer has been exercised: the plugin's link
-  client against the Java `DevServer`, and the plugin's own tests. No version has been run in a
-  game client yet, and none has been booted on a dedicated server.
+- **Tested in game on 1.12.2 only.** On 1.12.2 every state field was checked against the running
+  game, every action was tried on a real Flexbar, and a dedicated server boots with the mod
+  installed (Forge disables it as client-only). The other four versions compile, and share the
+  same tested `common/` core, but have not yet been run in a game client or on a server.
 - **Item icons** are not drawn; slots show the item's name and count. Real icons would need the
   mod to render or export item textures and send them (for example a cached PNG per item id).
 - **Tap a specific item in a wide key.** FlexDesigner's click payload has no touch position, so a
   wide key can't tell which item was tapped. That is why there is one key per slot. FlexDesigner's
   dynamic keys (`plugin.dynamickey`) could give the Hotbar key one sub-key per slot, but their press
   payload isn't documented. Try it on a real device.
-- **Release workflow.** `.github/workflows/build-mod-release-pre-release-main.yml` is the
-  single-jar RFG template. Its job is disabled with TODOs until it is adapted to five jars plus
-  the plugin. The PR workflow is adapted: a matrix over `versions/`, a plugin job, and a 1.12.2
-  server smoke test.
-- **Versions.** 1.7.10 and 1.12.2 take their version from git tags (`NO-GIT-TAG-SET` or a
-  describe string until the first tag). 1.16.5, 1.20.1 and 1.21.1 use `mod_version` in their
-  `gradle.properties` (0.1.0).
+- **Server smoke test in CI covers 1.12.2 only.** The other versions' `runServer` output and failure
+  signatures haven't been checked yet.
+- **Local version numbers.** Built locally, 1.7.10 and 1.12.2 take their version from git
+  (`NO-GIT-TAG-SET` or a describe string), and 1.16.5, 1.20.1 and 1.21.1 report the placeholder
+  `mod_version=0.1.0` from their `gradle.properties`. Only CI stamps real versions (see
+  [Releases](#releases)).
