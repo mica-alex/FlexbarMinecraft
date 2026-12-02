@@ -31,10 +31,15 @@ first_match() {
   ls -d "$JDKS_DIR"/$1 2>/dev/null | sort -V | tail -n 1
 }
 
-JDK8="${JDK8:-$(first_match 'azul-1.8*')}"
-JDK17="${JDK17:-$(first_match 'azul-17*')}"
-JDK21="${JDK21:-$(first_match 'azul-21*')}"
-JDK25="${JDK25:-$(first_match 'azul-25*')}"
+prefer() {
+  # The named JDK when it is installed (the builds were verified on it), else the newest match.
+  if [ -d "$JDKS_DIR/$1" ]; then echo "$JDKS_DIR/$1"; else first_match "$2"; fi
+}
+
+JDK8="${JDK8:-$(prefer azul-1.8.0_482 'azul-1.8*')}"
+JDK17="${JDK17:-$(prefer azul-17.0.18 'azul-17*')}"
+JDK21="${JDK21:-$(prefer azul-21.0.12.1 'azul-21*')}"
+JDK25="${JDK25:-$(prefer azul-25.0.1 'azul-25*')}"
 
 MAX_PARALLEL="${MAX_PARALLEL:-2}"
 if [ "$MAX_PARALLEL" -gt 2 ]; then MAX_PARALLEL=2; fi
