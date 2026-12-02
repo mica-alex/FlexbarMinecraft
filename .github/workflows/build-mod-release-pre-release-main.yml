@@ -43,7 +43,7 @@ concurrency:
 
 jobs:
   tag:
-    name: Choose and Push the Tag
+    name: Choose the Tag
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.choose.outputs.tag }}
