@@ -1,0 +1,146 @@
+# Mica Technologies standard PR check, adapted from dev-configurations
+# (minecraft-mod-workflows/template/) for a multi-version repo.
+#
+# Fork deltas (structural differences from the template):
+#   - "compile" is a matrix over versions/<mc>/: each is its own Gradle build with its own wrapper,
+#     run in its own directory, on the JDK its toolchain needs (the 1.7.10 GTNH convention plugin
+#     requires Gradle on JDK 25; 1.21.1 needs 21; the rest run Gradle on 17). Java 8 is installed
+#     too for the Java 8 toolchain builds. max-parallel keeps it at two Gradle builds at a time,
+#     matching build-all.sh.
+#   - A "plugin" job tests and bundles the FlexDesigner plugin in flexbar-plugin/.
+#   - The dedicated-server smoke test runs for 1.12.2 only, where the template's RFG script and
+#     failure signatures apply.
+#     TODO(flexbar-multi-version): extend the smoke test to 1.7.10, 1.16.5, 1.20.1 and 1.21.1 once
+#     their runServer output and failure signatures have been checked.
+#
+# The job names are what branch protection matches on. Renaming one makes every PR wait
+# forever for a check that no longer reports; update the protection rule in the same change.
+name: Test Mod Build (Pull Request)
+
+on: pull_request
+
+# Superseded runs on the same PR are pointless; the server smoke test is slow.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Compile (${{ matrix.version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - version: 1.7.10-forge
+            gradle_jdk: '25'
+          - version: 1.12.2-forge
+            gradle_jdk: '17'
+          - version: 1.16.5-forge
+            gradle_jdk: '17'
+          - version: 1.20.1-forge
+            gradle_jdk: '17'
+          - version: 1.21.1-neoforge
+            gradle_jdk: '21'
+    defaults:
+      run:
+        working-directory: versions/${{ matrix.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # The last JDK listed becomes JAVA_HOME (the one Gradle runs on); every one is exported as
+      # JAVA_HOME_<v>_X64, which each build's org.gradle.java.installations.fromEnv picks up.
+      - name: Set Up JDKs
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: |
+            8
+            17
+            21
+            ${{ matrix.gradle_jdk }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Assemble mod with Gradle
+        run: >-
+          ./gradlew build --no-daemon
+          "-Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64"
+          -Dhttp.socketTimeout=60000 -Dhttp.connectionTimeout=60000
+          -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000
+
+      - name: Upload jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.version }}
+          path: versions/${{ matrix.version }}/build/libs/*.jar
+          retention-days: 7
+
+  plugin:
+    name: FlexDesigner Plugin
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flexbar-plugin
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set Up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: flexbar-plugin/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  server_smoke_test:
+    name: Dedicated Server Smoke Test (1.12.2-forge)
+    needs: compile
+    runs-on: ubuntu-latest
+    # World gen on a cold cache is the slow part; the script has its own inner budget.
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: versions/1.12.2-forge
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set Up JDKs
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: |
+            8
+            17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # `./gradlew build` passing proves nothing about whether the mod can LOAD on a dedicated
+      # server. This mod is client-only, so the check is that a server with it installed still
+      # boots and simply ignores it.
+      - name: Boot dedicated server and assert startup
+        run: bash ../../.github/scripts/server-smoke-test.sh
+        env:
+          SMOKE_TIMEOUT: '900'
+          GRADLE_ARGS: '-Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64'
+
+      - name: Upload server log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-smoke-log
+          path: versions/1.12.2-forge/server-smoke.log
+          retention-days: 7
